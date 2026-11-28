@@ -83,6 +83,7 @@ pub struct Data {
     data_dir: PathBuf,
     secret_key: String,
     linger_map: Arc<TokioMutex<HashMap<serenity::GuildId, Arc<AtomicBool>>>>,
+    pub mp3_manager: Arc<voice::mp3::Mp3Manager>,
     #[expect(dead_code)]
     metrics_registry: Arc<TokioMutex<Registry>>,
     metrics: Metrics,
@@ -187,12 +188,27 @@ pub async fn ayayabot(
         command_categories,
         command_categories_map,
         ytdlp_config_path,
-        data_dir,
+        data_dir: data_dir.clone(),
         linger_map: Default::default(),
         secret_key,
         metrics_registry: metrics_registry_poise,
         metrics,
+        mp3_manager: Arc::new(voice::mp3::Mp3Manager::new(&data_dir)),
     });
+
+    {
+        let mp3_manager = Arc::clone(&data.mp3_manager);
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(std::time::Duration::from_secs(3600));
+            loop {
+                interval.tick().await;
+                let evicted = mp3_manager.cleanup_expired().await;
+                if evicted > 0 {
+                    info!("mp3 cache cleanup evicted {evicted} entries");
+                }
+            }
+        });
+    }
 
     let discord = Discord {
         data,

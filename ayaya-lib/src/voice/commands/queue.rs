@@ -11,6 +11,7 @@ use crate::{
     utils::{ChannelInfo, GuildInfo, OptionExt, get_guild_id},
     voice::{
         error::MusicCommandError,
+        mp3::mp3_button_row,
         utils::{self, YoutubeMetadata, embed_template, metadata_to_embed},
     },
 };
@@ -209,11 +210,23 @@ pub async fn nowplaying(ctx: Context<'_>) -> Result<(), BotError> {
 
                 let metadata = track.data::<YoutubeMetadata>();
 
-                ctx.send(poise::CreateReply::default().embed(metadata_to_embed(
-                    utils::EmbedOperation::NowPlaying,
-                    &metadata,
-                    Some(&track_state),
-                )))
+                let components = mp3_button_row(
+                    &metadata.youtube_id,
+                    metadata
+                        .duration
+                        .filter(|d| d.is_finite() && *d >= 0.0)
+                        .map(|d| d as u64),
+                );
+
+                ctx.send(
+                    poise::CreateReply::default()
+                        .embed(metadata_to_embed(
+                            utils::EmbedOperation::NowPlaying,
+                            &metadata,
+                            Some(&track_state),
+                        ))
+                        .components(components),
+                )
                 .await
                 .context(GeneralSerenitySnafu)?;
             }

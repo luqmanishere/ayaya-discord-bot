@@ -12,6 +12,7 @@ use songbird::{
 };
 use tracing::{error, info};
 
+use super::mp3::mp3_button_row;
 use super::utils::{EmbedOperation, YoutubeMetadata, metadata_to_embed};
 use crate::utils::check_msg;
 
@@ -208,14 +209,23 @@ impl VoiceEventHandler for TrackPlayNotifier {
             let tracks = tracks.to_vec();
             for (track_state, _) in tracks {
                 if track_state.playing == PlayMode::Play {
+                    let components = mp3_button_row(
+                        &self.metadata.youtube_id,
+                        self.metadata
+                            .duration
+                            .filter(|d| d.is_finite() && *d >= 0.0)
+                            .map(|d| d as u64),
+                    );
                     self.channel_id
                         .send_message(
                             &self.http,
-                            serenity::CreateMessage::default().embed(metadata_to_embed(
-                                EmbedOperation::NowPlayingNotification,
-                                &self.metadata,
-                                None,
-                            )),
+                            serenity::CreateMessage::default()
+                                .embed(metadata_to_embed(
+                                    EmbedOperation::NowPlayingNotification,
+                                    &self.metadata,
+                                    None,
+                                ))
+                                .components(components),
                         )
                         .await
                         .expect("message sent");

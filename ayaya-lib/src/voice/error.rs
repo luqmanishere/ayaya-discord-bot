@@ -4,7 +4,7 @@ use snafu::Snafu;
 use crate::{
     error::{ErrorName, UserFriendlyError},
     utils::{ChannelInfo, GuildInfo},
-    voice::commands::soundboard::error::SoundboardError,
+    voice::{commands::soundboard::error::SoundboardError, mp3::Mp3Error},
 };
 
 #[derive(Debug, Snafu)]
@@ -246,6 +246,9 @@ pub enum MusicCommandError {
     // #[diagnostic(transparent)]
     SoundboardError { source: SoundboardError },
 
+    #[snafu(transparent)]
+    Mp3Error { source: Mp3Error },
+
     #[snafu(display("Failed to add queue event: {error}"))]
     FailedAddEvent {
         error: songbird::error::ControlError,
@@ -285,6 +288,7 @@ impl ErrorName for MusicCommandError {
             MusicCommandError::FailedTrackLoop { .. } => "failed_track_loop",
             MusicCommandError::QueueMoveNoPos1 { .. } => "queue_move_no_pos1",
             MusicCommandError::SoundboardError { source } => &ErrorName::name(source),
+            MusicCommandError::Mp3Error { source } => &ErrorName::name(source),
             MusicCommandError::FailedAddEvent { .. } => "failed_add_event",
         };
         format!("music::{name}")
@@ -330,6 +334,7 @@ impl UserFriendlyError for MusicCommandError {
                 "To move to the next song position, use position 2. Or leave the target empty."
             }
             Self::SoundboardError { source } => source.help_text(),
+            Self::Mp3Error { source } => source.help_text(),
             _ => DEFAULT,
         }
     }
@@ -341,6 +346,7 @@ impl UserFriendlyError for MusicCommandError {
                 crate::error::ErrorCategory::UserMistake
             }
             MusicCommandError::QueueMoveNoPos1 { .. } => crate::error::ErrorCategory::UserMistake,
+            MusicCommandError::Mp3Error { source } => source.category(),
             _ => crate::error::ErrorCategory::BotIssue,
         }
     }

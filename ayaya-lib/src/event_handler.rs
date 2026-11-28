@@ -86,6 +86,9 @@ impl EventHandler for StartupHandler {
             FullEvent::VoiceStateUpdate { old, new, .. } => {
                 persist_voice_state_update(context, old.as_ref(), new).await;
             }
+            FullEvent::InteractionCreate { interaction, .. } => {
+                handle_component_interaction(context, interaction).await;
+            }
             _ => {}
         }
     }
@@ -204,6 +207,35 @@ async fn reconcile_cached_voice_states(
 
 fn timestamp_to_offset_datetime(timestamp: serenity::all::Timestamp) -> Option<OffsetDateTime> {
     OffsetDateTime::from_unix_timestamp(timestamp.unix_timestamp()).ok()
+}
+
+async fn handle_component_interaction(context: &Context, interaction: &serenity::all::Interaction) {
+    let serenity::all::Interaction::Component(component) = interaction else {
+        return;
+    };
+    if !component
+        .data
+        .custom_id
+        .starts_with(crate::voice::mp3::GET_MP3_PREFIX)
+    {
+        return;
+    }
+    let data: Arc<Data> = context.data();
+    if let Err(error) = data
+        .mp3_manager
+        .handle_getmp3_interaction(&context.http, component)
+        .await
+    {
+        match error {
+            crate::voice::mp3::Mp3Error::ButtonExpired
+            | crate::voice::mp3::Mp3Error::TrackTooLong => {
+                tracing::debug!("getmp3 interaction failed: {error}");
+            }
+            _ => {
+                tracing::warn!("getmp3 interaction failed: {error}");
+            }
+        }
+    }
 }
 
 async fn notify_channel(ctx: Context, input: VoiceStateUpdateInput) {
